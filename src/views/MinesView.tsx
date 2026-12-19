@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Dices, Eraser, Play, Shuffle, Square } from 'lucide-react';
-import { BetAmountControl, clampBetAmount } from '../components/BetAmountControl';
+import { BetAmountControl } from '../components/BetAmountControl';
 import {
   EMPTY_SESSION_STATS,
   GameStageLayout,
@@ -258,10 +258,11 @@ export function MinesView({ onBack, onOpenVault }: MinesViewProps) {
 
   const startManualBet = useCallback(() => {
     if (phase === 'active' || autoRunning || isInDebt) return;
-    const bet = clampBetAmount(Number(betInput), displayBalance);
+    const parsed = roundINR(Number(betInput));
+    const bet = Number.isFinite(parsed) && parsed >= MIN_BET ? parsed : MIN_BET;
     setBetInput(bet.toFixed(2));
 
-    if (!reserveBet(bet)) {
+    if (displayBalance < MIN_BET || bet > displayBalance || !reserveBet(bet)) {
       sfx.error();
       showToast('Insufficient balance for this bet.', 'error');
       return;
@@ -408,7 +409,8 @@ export function MinesView({ onBack, onOpenVault }: MinesViewProps) {
       return;
     }
 
-    const baseBet = clampBetAmount(Number(betInput), displayBalance);
+    const parsed = roundINR(Number(betInput));
+    const baseBet = Number.isFinite(parsed) && parsed >= MIN_BET ? parsed : MIN_BET;
     if (baseBet > displayBalance || displayBalance < MIN_BET) {
       sfx.error();
       showToast('Insufficient balance to start Auto-Bet.', 'error');
@@ -560,6 +562,9 @@ export function MinesView({ onBack, onOpenVault }: MinesViewProps) {
 
   const controlsDisabled = phase === 'active' || autoRunning || isInDebt;
   const roundSettled = phase === 'won' || phase === 'lost';
+  const parsedBet = roundINR(Number(betInput));
+  const displayBetAmount = Number.isFinite(parsedBet) && parsedBet >= MIN_BET ? parsedBet : MIN_BET;
+  const hasInsufficientBalance = displayBalance < MIN_BET || displayBalance < displayBetAmount;
 
   const controls = (
     <div className="flex h-full flex-col justify-between gap-4">
@@ -859,11 +864,15 @@ export function MinesView({ onBack, onOpenVault }: MinesViewProps) {
           ) : (
             <button
               type="button"
-              disabled={isInDebt || displayBalance < MIN_BET}
+              disabled={isInDebt || hasInsufficientBalance}
               onClick={startManualBet}
               className="btn-gold flex h-12 w-full items-center justify-center gap-2 rounded-xl text-sm"
             >
-              <span>Bet {formatINR(clampBetAmount(Number(betInput), displayBalance))}</span>
+              <span>
+                {hasInsufficientBalance
+                  ? 'Insufficient Balance'
+                  : `Bet ${formatINR(displayBetAmount)}`}
+              </span>
             </button>
           )
         ) : autoRunning ? (
@@ -881,12 +890,12 @@ export function MinesView({ onBack, onOpenVault }: MinesViewProps) {
         ) : (
           <button
             type="button"
-            disabled={isInDebt || displayBalance < MIN_BET || autoPattern.length === 0}
+            disabled={isInDebt || hasInsufficientBalance || autoPattern.length === 0}
             onClick={startAuto}
             className="btn-gold flex h-12 w-full items-center justify-center gap-2 rounded-xl text-sm"
           >
             <Play className="h-4 w-4 fill-current" />
-            <span>Start Auto</span>
+            <span>{hasInsufficientBalance ? 'Insufficient Balance' : 'Start Auto'}</span>
           </button>
         )}
 

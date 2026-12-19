@@ -1,6 +1,5 @@
 import { useRef, useState } from 'react';
 import {
-  AlertTriangle,
   CheckCircle2,
   Database,
   Download,
@@ -10,7 +9,6 @@ import {
   LogOut,
   RefreshCw,
   ShieldAlert,
-  Trash2,
   Upload,
   Volume2,
   VolumeX,
@@ -51,43 +49,13 @@ export function SettingsView() {
     refreshVanaSync,
     checkingPenalties,
     checkPenaltiesNow,
-    wipeAllData,
   } = useSync();
   const { showToast } = useToast();
   const { muted, volume, toggleMute, setVolume } = useSfxState();
 
-  const [gemStep, setGemStep] = useState(0);
   const [busyDataAction, setBusyDataAction] = useState<string | null>(null);
-
-  // Restore confirmation modal state
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [pendingRestore, setPendingRestore] = useState<SikkaBackupPayload | null>(null);
-
-  // Wipe confirmation modal state
-  const [wipeModalOpen, setWipeModalOpen] = useState(false);
-  const [wipeConfirmText, setWipeConfirmText] = useState('');
-
-  const sfxTests = [
-    { label: 'UI Click', run: () => sfx.click() },
-    { label: 'Coin Claim', run: () => sfx.coinClaim() },
-    { label: 'Vault Lock', run: () => sfx.vaultLock() },
-    { label: 'Vault Unlock', run: () => sfx.vaultUnlock() },
-    { label: 'Bet Place', run: () => sfx.betPlace() },
-    { label: 'Win Small', run: () => sfx.winSmall() },
-    { label: 'Win Big', run: () => sfx.winBig() },
-    {
-      label: `Gem Reveal (#${gemStep + 1})`,
-      run: () => {
-        sfx.gemReveal(gemStep);
-        setGemStep((prev) => (prev + 1) % 10);
-      },
-    },
-    { label: 'Mine Explode', run: () => sfx.mineExplode() },
-    { label: 'Plinko Peg', run: () => sfx.plinkoPeg() },
-    { label: 'Card Deal', run: () => sfx.cardDeal() },
-    { label: 'Card Flip', run: () => sfx.cardFlip() },
-    { label: 'Error Buzz', run: () => sfx.error() },
-  ];
 
   const handleExportJson = async () => {
     if (!user || busyDataAction) return;
@@ -161,24 +129,6 @@ export function SettingsView() {
     }
   };
 
-  const handleConfirmWipe = async () => {
-    if (!user || wipeConfirmText.trim() !== 'RESET' || busyDataAction) return;
-    setBusyDataAction('wipe');
-    try {
-      await flushPendingBets();
-      await wipeAllData();
-      sfx.click();
-      showToast('All SIKKA data wiped. Clean ₹0.00 wallet ready.', 'gold');
-      setWipeConfirmText('');
-      setWipeModalOpen(false);
-    } catch (err: unknown) {
-      sfx.error();
-      showToast(err instanceof Error ? err.message : 'Failed to wipe SIKKA data.', 'error');
-    } finally {
-      setBusyDataAction(null);
-    }
-  };
-
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-3">
@@ -188,7 +138,7 @@ export function SettingsView() {
         <div>
           <h1 className="font-heading text-xl font-bold text-[#F5F5F5]">Settings</h1>
           <p className="text-xs text-[#9A9A9A]">
-            Connected apps, audio SFX, data backup &amp; reset controls
+            Connected apps, audio volume &amp; data backup
           </p>
         </div>
       </div>
@@ -349,7 +299,7 @@ export function SettingsView() {
         </div>
       </section>
 
-      {/* Audio Controls & SFX Board */}
+      {/* Audio & SFX Controls */}
       <section className="rounded-2xl border border-[#262626] bg-[#171717] p-5">
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#262626] pb-4">
           <div className="flex items-center gap-3">
@@ -358,7 +308,7 @@ export function SettingsView() {
             </div>
             <div>
               <h2 className="font-heading text-base font-bold text-[#F5F5F5]">Audio &amp; SFX</h2>
-              <p className="text-xs text-[#9A9A9A]">Zero-dependency synthesized casino sound effects</p>
+              <p className="text-xs text-[#9A9A9A]">Web Audio casino sound effects</p>
             </div>
           </div>
 
@@ -374,11 +324,11 @@ export function SettingsView() {
                 : 'border-[#D4AF37]/40 bg-[#D4AF37]/10 text-[#F5E6A8]'
             }`}
           >
-            {muted ? 'Muted — Tap to Unmute' : 'Audio Active'}
+            {muted ? 'Muted' : 'Audio Active'}
           </button>
         </div>
 
-        {/* Volume Slider */}
+        {/* Master Volume Slider */}
         <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
           <label htmlFor="sfx-volume" className="text-xs font-medium text-[#9A9A9A] sm:w-28">
             Master Volume
@@ -396,25 +346,6 @@ export function SettingsView() {
             <span className="tabular-nums w-12 text-right text-xs font-semibold text-[#F5F5F5]">
               {Math.round(volume * 100)}%
             </span>
-          </div>
-        </div>
-
-        {/* SFX Test Matrix */}
-        <div className="mt-5">
-          <p className="mb-2.5 text-xs font-semibold tracking-wider text-[#9A9A9A] uppercase">
-            SFX Soundboard
-          </p>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
-            {sfxTests.map((item) => (
-              <button
-                key={item.label}
-                type="button"
-                onClick={item.run}
-                className="flex h-10 items-center justify-center rounded-xl border border-[#262626] bg-[#1F1F1F] px-3 text-xs font-semibold text-[#F5F5F5] transition-colors hover:border-[#D4AF37]/50 hover:text-[#F5E6A8] active:scale-[0.98]"
-              >
-                {item.label}
-              </button>
-            ))}
           </div>
         </div>
       </section>
@@ -481,38 +412,6 @@ export function SettingsView() {
               <FileSpreadsheet className="h-4 w-4 text-[#D4AF37]" />
             )}
             <span>Export Bets CSV</span>
-          </button>
-        </div>
-      </section>
-
-      {/* Danger Zone */}
-      <section className="rounded-2xl border border-[#EF4444]/35 bg-[#1B0E0E]/60 p-5">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#EF4444]/40 bg-[#EF4444]/15 text-[#EF4444]">
-              <AlertTriangle className="h-5 w-5" />
-            </div>
-            <div>
-              <h2 className="font-heading text-base font-bold text-[#FCA5A5]">Danger Zone</h2>
-              <p className="mt-0.5 text-xs text-[#FECACA]/75">
-                Permanently wipe SIKKA wallet, bets, ledger, and seasons for a clean fresh start.
-                Vana Clock and Solara data are never touched.
-              </p>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            disabled={busyDataAction !== null}
-            onClick={() => {
-              sfx.click();
-              setWipeConfirmText('');
-              setWipeModalOpen(true);
-            }}
-            className="inline-flex h-11 shrink-0 items-center gap-2 rounded-xl border border-[#EF4444]/60 bg-[#EF4444]/20 px-4 text-xs font-bold text-[#FCA5A5] transition-colors hover:bg-[#EF4444]/30 disabled:opacity-50"
-          >
-            <Trash2 className="h-4 w-4" />
-            <span>Wipe All SIKKA Data (Fresh Start)</span>
           </button>
         </div>
       </section>
@@ -588,78 +487,6 @@ export function SettingsView() {
               >
                 {busyDataAction === 'restore' && <Loader2 className="h-4 w-4 animate-spin" />}
                 <span>Restore Backup</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Wipe Confirmation Modal */}
-      {wipeModalOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="w-full max-w-md rounded-2xl border border-[#EF4444]/50 bg-[#171717] p-6 shadow-2xl">
-            <div className="mb-3 flex items-center justify-between">
-              <div className="flex items-center gap-2.5 text-[#EF4444]">
-                <AlertTriangle className="h-5 w-5" />
-                <h3 className="font-heading text-lg font-bold text-[#F5F5F5]">
-                  Wipe All SIKKA Data
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setWipeModalOpen(false)}
-                className="rounded-lg p-1 text-[#9A9A9A] hover:bg-[#1F1F1F]"
-                aria-label="Close wipe modal"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <p className="text-xs leading-relaxed text-[#9A9A9A]">
-              This deletes all SIKKA documents under your account (<code className="text-[#F5E6A8]">casino/wallet</code>,{' '}
-              <code className="text-[#F5E6A8]">casino/syncState</code>, <code className="text-[#F5E6A8]">casinoBets</code>,{' '}
-              <code className="text-[#F5E6A8]">economyLedger</code>, and <code className="text-[#F5E6A8]">casinoSeasons</code>) and re-initializes a fresh ₹0.00 wallet.
-            </p>
-
-            <div className="my-3 rounded-xl border border-[#00E701]/30 bg-[#00E701]/10 px-3 py-2 text-xs font-semibold text-[#6EE7B7]">
-              Vana Clock and Solara data are never touched.
-            </div>
-
-            <div className="my-4">
-              <label htmlFor="wipe-confirm-input" className="mb-1.5 block text-xs text-[#9A9A9A]">
-                Type <strong className="text-[#EF4444]">RESET</strong> to confirm
-              </label>
-              <input
-                id="wipe-confirm-input"
-                type="text"
-                value={wipeConfirmText}
-                onChange={(e) => setWipeConfirmText(e.target.value)}
-                placeholder="RESET"
-                className="h-11 w-full rounded-xl border border-[#262626] bg-[#1F1F1F] px-3 font-mono text-[#F5F5F5] focus:border-[#EF4444] focus:outline-none"
-              />
-            </div>
-
-            <div className="flex gap-2">
-              <button
-                type="button"
-                disabled={busyDataAction === 'wipe'}
-                onClick={() => setWipeModalOpen(false)}
-                className="h-11 flex-1 rounded-xl border border-[#262626] bg-[#1F1F1F] text-xs font-semibold text-[#F5F5F5]"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                disabled={wipeConfirmText.trim() !== 'RESET' || busyDataAction === 'wipe'}
-                onClick={() => void handleConfirmWipe()}
-                className="flex h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-[#EF4444]/60 bg-[#EF4444] text-xs font-bold text-white transition-opacity disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                {busyDataAction === 'wipe' && <Loader2 className="h-4 w-4 animate-spin" />}
-                <span>Confirm Wipe</span>
               </button>
             </div>
           </div>

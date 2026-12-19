@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, CopyPlus, Hand, Shield } from 'lucide-react';
-import { BetAmountControl, clampBetAmount } from '../components/BetAmountControl';
+import { BetAmountControl } from '../components/BetAmountControl';
 import {
   EMPTY_SESSION_STATS,
   GameStageLayout,
@@ -346,10 +346,11 @@ export function BlackjackView({ onBack, onOpenVault }: BlackjackViewProps) {
     if (isInDebt) return;
     if (phaseRef.current !== 'idle' && phaseRef.current !== 'settled') return;
 
-    const bet = clampBetAmount(Number(betInput), displayBalanceRef.current);
+    const parsed = roundINR(Number(betInput));
+    const bet = Number.isFinite(parsed) && parsed >= MIN_BET ? parsed : MIN_BET;
     setBetInput(bet.toFixed(2));
 
-    if (!reserveBet(bet)) {
+    if (displayBalanceRef.current < MIN_BET || bet > displayBalanceRef.current || !reserveBet(bet)) {
       sfx.error();
       showToast('Insufficient balance for this hand.', 'error');
       return;
@@ -700,7 +701,12 @@ export function BlackjackView({ onBack, onOpenVault }: BlackjackViewProps) {
   const canDouble = isPlayerTurn && canDoubleHand(activeHand, displayBalance);
   const canSplit = isPlayerTurn && canSplitHands(playerHands, activeHandIndex, displayBalance);
 
-  const canBet = (phase === 'idle' || phase === 'settled') && !isInDebt && displayBalance >= MIN_BET;
+  const parsedBet = roundINR(Number(betInput));
+  const displayBetAmount = Number.isFinite(parsedBet) && parsedBet >= MIN_BET ? parsedBet : MIN_BET;
+  const hasInsufficientBalance = displayBalance < MIN_BET || displayBalance < displayBetAmount;
+
+  const canBet =
+    (phase === 'idle' || phase === 'settled') && !isInDebt && !hasInsufficientBalance;
   const betInputDisabled = phase !== 'idle' && phase !== 'settled';
 
   const dealerVisibleCards = holeRevealed ? dealerCards : dealerCards.slice(0, 1);
@@ -713,7 +719,7 @@ export function BlackjackView({ onBack, onOpenVault }: BlackjackViewProps) {
     [dealerVisibleCards, holeRevealed, phase],
   );
 
-  const previewBet = clampBetAmount(Number(betInput), displayBalance);
+  const previewBet = displayBetAmount;
 
   const controls = (
     <div className="flex h-full flex-col justify-between gap-4">
@@ -786,9 +792,11 @@ export function BlackjackView({ onBack, onOpenVault }: BlackjackViewProps) {
         className="btn-gold flex h-12 w-full items-center justify-center gap-2 rounded-xl text-sm"
       >
         <span>
-          {phase === 'idle' || phase === 'settled'
-            ? `Bet ${formatINR(previewBet)}`
-            : 'Hand in Progress'}
+          {phase !== 'idle' && phase !== 'settled'
+            ? 'Hand in Progress'
+            : hasInsufficientBalance
+              ? 'Insufficient Balance'
+              : `Bet ${formatINR(previewBet)}`}
         </span>
       </button>
     </div>

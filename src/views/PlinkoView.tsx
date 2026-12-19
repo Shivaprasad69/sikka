@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Play, Square } from 'lucide-react';
-import { BetAmountControl, clampBetAmount } from '../components/BetAmountControl';
+import { BetAmountControl } from '../components/BetAmountControl';
 import {
   EMPTY_SESSION_STATS,
   GameStageLayout,
@@ -275,12 +275,14 @@ export function PlinkoView({ onBack, onOpenVault }: PlinkoViewProps) {
   const dropBall = useCallback(
     (explicitBet?: number): boolean => {
       if (isInDebt) return false;
-      const bet = explicitBet ?? clampBetAmount(Number(betInput), displayBalanceRef.current);
+      const parsed = roundINR(Number(betInput));
+      const inputBet = Number.isFinite(parsed) && parsed >= MIN_BET ? parsed : MIN_BET;
+      const bet = explicitBet ?? inputBet;
       if (explicitBet === undefined) {
         setBetInput(bet.toFixed(2));
       }
 
-      if (!reserveBet(bet)) {
+      if (displayBalanceRef.current < MIN_BET || bet > displayBalanceRef.current || !reserveBet(bet)) {
         sfx.error();
         if (!autoRunningRef.current) {
           showToast('Insufficient balance for this drop.', 'error');
@@ -569,7 +571,8 @@ export function PlinkoView({ onBack, onOpenVault }: PlinkoViewProps) {
   const startAuto = () => {
     if (autoRunning || isInDebt) return;
 
-    const bet = clampBetAmount(Number(betInput), displayBalance);
+    const parsed = roundINR(Number(betInput));
+    const bet = Number.isFinite(parsed) && parsed >= MIN_BET ? parsed : MIN_BET;
     if (bet > displayBalance || displayBalance < MIN_BET) {
       sfx.error();
       showToast('Insufficient balance to start Auto-Bet.', 'error');
@@ -622,7 +625,10 @@ export function PlinkoView({ onBack, onOpenVault }: PlinkoViewProps) {
   };
 
   const lockBoardConfig = activeBallsCount > 0 || autoRunning || isInDebt;
-  const previewBet = clampBetAmount(Number(betInput), displayBalance);
+  const parsedBet = roundINR(Number(betInput));
+  const displayBetAmount = Number.isFinite(parsedBet) && parsedBet >= MIN_BET ? parsedBet : MIN_BET;
+  const hasInsufficientBalance = displayBalance < MIN_BET || displayBalance < displayBetAmount;
+  const previewBet = displayBetAmount;
 
   const controls = (
     <div className="flex h-full flex-col justify-between gap-4">
@@ -779,11 +785,13 @@ export function PlinkoView({ onBack, onOpenVault }: PlinkoViewProps) {
         {mode === 'manual' ? (
           <button
             type="button"
-            disabled={isInDebt || displayBalance < MIN_BET}
+            disabled={isInDebt || hasInsufficientBalance}
             onClick={() => dropBall()}
             className="btn-gold flex h-12 w-full items-center justify-center gap-2 rounded-xl text-sm"
           >
-            <span>Bet {formatINR(previewBet)}</span>
+            <span>
+              {hasInsufficientBalance ? 'Insufficient Balance' : `Bet ${formatINR(previewBet)}`}
+            </span>
           </button>
         ) : autoRunning ? (
           <button
@@ -800,12 +808,12 @@ export function PlinkoView({ onBack, onOpenVault }: PlinkoViewProps) {
         ) : (
           <button
             type="button"
-            disabled={isInDebt || displayBalance < MIN_BET}
+            disabled={isInDebt || hasInsufficientBalance}
             onClick={startAuto}
             className="btn-gold flex h-12 w-full items-center justify-center gap-2 rounded-xl text-sm"
           >
             <Play className="h-4 w-4 fill-current" />
-            <span>Start Auto</span>
+            <span>{hasInsufficientBalance ? 'Insufficient Balance' : 'Start Auto'}</span>
           </button>
         )}
 

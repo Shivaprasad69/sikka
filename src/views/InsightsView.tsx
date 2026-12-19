@@ -516,33 +516,44 @@ export function InsightsView() {
             </div>
           </div>
 
-          <div className="h-[240px] w-full min-w-0">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={economySeries} margin={{ top: 8, right: 10, left: 0, bottom: 0 }}>
-                <CartesianGrid stroke="#262626" strokeDasharray="3 3" vertical={false} />
-                <XAxis
-                  dataKey="name"
-                  tick={{ fill: '#9A9A9A', fontSize: 11 }}
-                  axisLine={{ stroke: '#262626' }}
-                  tickLine={false}
-                />
-                <YAxis
-                  tick={{ fill: '#9A9A9A', fontSize: 10 }}
-                  axisLine={false}
-                  tickLine={false}
-                  width={58}
-                  tickFormatter={(v: number) => `₹${v}`}
-                />
-                <ReferenceLine y={0} stroke="#262626" />
-                <Tooltip content={<EconomyTooltip />} cursor={{ fill: 'rgba(255,255,255,0.03)' }} />
-                <Bar dataKey="amount" radius={[6, 6, 0, 0]} maxBarSize={52}>
-                  {economySeries.map((entry) => (
-                    <Cell key={entry.name} fill={entry.color} />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
+          {economySeries.every((item) => Math.abs(item.amount) === 0) ? (
+            <div className="flex h-[240px] flex-col items-center justify-center rounded-xl border border-dashed border-[#262626] bg-[#121212] p-6 text-center">
+              <p className="font-heading text-sm font-bold text-[#F5F5F5]">
+                No Economy Activity Yet
+              </p>
+              <p className="mt-1 max-w-xs text-xs text-[#9A9A9A]">
+                Claim habit chips or place a bet to see your breakdown
+              </p>
+            </div>
+          ) : (
+            <div className="h-[240px] w-full min-w-0">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={economySeries} margin={{ top: 8, right: 10, left: 0, bottom: 0 }}>
+                  <CartesianGrid stroke="#262626" strokeDasharray="3 3" vertical={false} />
+                  <XAxis
+                    dataKey="name"
+                    tick={{ fill: '#9A9A9A', fontSize: 11 }}
+                    axisLine={{ stroke: '#262626' }}
+                    tickLine={false}
+                  />
+                  <YAxis
+                    tick={{ fill: '#9A9A9A', fontSize: 10 }}
+                    axisLine={false}
+                    tickLine={false}
+                    width={58}
+                    tickFormatter={(v: number) => `₹${v}`}
+                  />
+                  <ReferenceLine y={0} stroke="#262626" />
+                  <Tooltip content={<EconomyTooltip />} cursor={{ fill: 'rgba(255,255,255,0.03)' }} />
+                  <Bar dataKey="amount" radius={[6, 6, 0, 0]} maxBarSize={52}>
+                    {economySeries.map((entry) => (
+                      <Cell key={entry.name} fill={entry.color} />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )}
         </div>
       </div>
 

@@ -101,25 +101,29 @@ export function getNextVanaMilestone(totalSeconds: number): {
   progressPct: number;
   remainingSeconds: number;
 } | null {
+  const wholeMinutesStudied = Math.floor(Math.max(0, totalSeconds) / 60);
   if (totalSeconds < 4 * 3600) {
+    const remainingMinutes = Math.max(0, 4 * 60 - wholeMinutesStudied);
     return {
       label: '4h Bonus (+₹150)',
       progressPct: Math.min(100, Math.round((totalSeconds / (4 * 3600)) * 100)),
-      remainingSeconds: 4 * 3600 - totalSeconds,
+      remainingSeconds: remainingMinutes * 60,
     };
   }
   if (totalSeconds < 6 * 3600) {
+    const remainingMinutes = Math.max(0, 6 * 60 - wholeMinutesStudied);
     return {
       label: '6h Bonus (+₹300)',
       progressPct: Math.min(100, Math.round((totalSeconds / (6 * 3600)) * 100)),
-      remainingSeconds: 6 * 3600 - totalSeconds,
+      remainingSeconds: remainingMinutes * 60,
     };
   }
   if (totalSeconds < 8 * 3600) {
+    const remainingMinutes = Math.max(0, 8 * 60 - wholeMinutesStudied);
     return {
       label: '8h Bonus (+₹500)',
       progressPct: Math.min(100, Math.round((totalSeconds / (8 * 3600)) * 100)),
-      remainingSeconds: 8 * 3600 - totalSeconds,
+      remainingSeconds: remainingMinutes * 60,
     };
   }
   return null;
@@ -130,7 +134,7 @@ export function formatStudyDuration(totalSeconds: number): string {
   const hours = Math.floor(safe / 3600);
   const mins = Math.floor((safe % 3600) / 60);
   if (hours === 0) return `${mins}m`;
-  return `${hours}h ${mins}m`;
+  return `${hours}h ${String(mins).padStart(2, '0')}m`;
 }
 
 /**

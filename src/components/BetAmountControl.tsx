@@ -47,8 +47,7 @@ export function BetAmountControl({
       onChange(MIN_BET.toFixed(2));
       return;
     }
-    const clamped = cleanMax >= MIN_BET ? Math.min(cleanMax, parsed) : parsed;
-    onChange(clamped.toFixed(2));
+    onChange(parsed.toFixed(2));
   };
 
   return (
