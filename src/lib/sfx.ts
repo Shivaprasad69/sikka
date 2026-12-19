@@ -1,5 +1,6 @@
 const STORAGE_MUTE_KEY = 'sikka_sfx_muted';
 const STORAGE_VOLUME_KEY = 'sikka_sfx_volume';
+const STORAGE_HAPTICS_KEY = 'sikka_haptics_enabled';
 
 type SfxListener = () => void;
 
@@ -9,11 +10,14 @@ class SfxEngine {
   private noiseBuffer: AudioBuffer | null = null;
   private muted: boolean;
   private volume: number;
+  private hapticsEnabled: boolean;
+  private lastPegHapticAt = 0;
   private listeners = new Set<SfxListener>();
 
   constructor() {
     this.muted = this.readStoredMute();
     this.volume = this.readStoredVolume();
+    this.hapticsEnabled = this.readStoredHaptics();
     this.attachGestureUnlock();
   }
 
@@ -34,6 +38,16 @@ class SfxEngine {
       return Math.max(0, Math.min(1, parsed));
     } catch {
       return 0.65;
+    }
+  }
+
+  private readStoredHaptics(): boolean {
+    try {
+      const raw = localStorage.getItem(STORAGE_HAPTICS_KEY);
+      if (raw === null) return true;
+      return raw !== 'false';
+    } catch {
+      return true;
     }
   }
 
@@ -103,6 +117,10 @@ class SfxEngine {
     return this.volume;
   }
 
+  isHapticsEnabled(): boolean {
+    return this.hapticsEnabled;
+  }
+
   setMuted(next: boolean): void {
     this.muted = next;
     try {
@@ -137,6 +155,34 @@ class SfxEngine {
     }
     this.syncGain();
     this.notify();
+  }
+
+  setHapticsEnabled(next: boolean): void {
+    this.hapticsEnabled = next;
+    try {
+      localStorage.setItem(STORAGE_HAPTICS_KEY, String(next));
+    } catch {
+      // ignore storage quota errors
+    }
+    if (next) {
+      this.triggerHaptic(12);
+    }
+    this.notify();
+  }
+
+  toggleHaptics(): boolean {
+    this.setHapticsEnabled(!this.hapticsEnabled);
+    return this.hapticsEnabled;
+  }
+
+  triggerHaptic(pattern: number | number[]): void {
+    if (!this.hapticsEnabled) return;
+    if (typeof navigator === 'undefined' || typeof navigator.vibrate !== 'function') return;
+    try {
+      navigator.vibrate(pattern);
+    } catch {
+      // Fail silently on unsupported or pre-gesture calls
+    }
   }
 
   private playTone(
@@ -234,12 +280,14 @@ class SfxEngine {
 
   /** Subtle mechanical UI tap */
   click(): void {
+    this.triggerHaptic(8);
     this.playTone(950, 0.032, { type: 'triangle', gain: 0.12, endFreq: 420, attack: 0.002 });
     this.playNoise(0.018, { filterType: 'highpass', freq: 2400, gain: 0.06 });
   }
 
   /** Bright layered metallic coin cascade */
   coinClaim(): void {
+    this.triggerHaptic([20, 40, 20, 40, 45]);
     const coins = [1567.98, 2093.0, 2637.02, 3135.96, 3520.0];
     coins.forEach((freq, i) => {
       const delay = i * 0.055;
@@ -250,6 +298,7 @@ class SfxEngine {
 
   /** Heavy low mechanical latch + metallic chime */
   vaultLock(): void {
+    this.triggerHaptic([25, 30, 15]);
     this.playTone(135, 0.16, { type: 'triangle', gain: 0.34, endFreq: 55, attack: 0.003 });
     this.playNoise(0.05, { filterType: 'lowpass', freq: 500, gain: 0.2 });
     this.playTone(620, 0.18, { type: 'sine', gain: 0.15, delay: 0.07, endFreq: 440 });
@@ -258,6 +307,7 @@ class SfxEngine {
 
   /** Heavy low mechanical latch + ascending metallic release chime */
   vaultUnlock(): void {
+    this.triggerHaptic([25, 30, 15]);
     this.playTone(110, 0.14, { type: 'triangle', gain: 0.3, endFreq: 180, attack: 0.003 });
     this.playNoise(0.045, { filterType: 'bandpass', freq: 900, gain: 0.14 });
     this.playTone(659.25, 0.16, { type: 'sine', gain: 0.15, delay: 0.06 });
@@ -266,12 +316,14 @@ class SfxEngine {
 
   /** Crisp chip thud */
   betPlace(): void {
+    this.triggerHaptic(15);
     this.playTone(185, 0.085, { type: 'sine', gain: 0.32, endFreq: 68, attack: 0.002 });
     this.playTone(1420, 0.035, { type: 'triangle', gain: 0.1, endFreq: 980, attack: 0.002 });
   }
 
   /** Harmonic ascending gold arpeggio (compact win) */
   winSmall(): void {
+    this.triggerHaptic([15, 35, 20]);
     const notes = [523.25, 659.25, 783.99, 1046.5];
     notes.forEach((freq, i) => {
       this.playTone(freq, 0.22, {
@@ -285,6 +337,7 @@ class SfxEngine {
 
   /** Rich harmonic ascending gold arpeggio + high shimmer */
   winBig(): void {
+    this.triggerHaptic([20, 40, 20, 40, 45]);
     const notes = [523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98, 2093.0];
     notes.forEach((freq, i) => {
       const delay = i * 0.06;
@@ -296,6 +349,7 @@ class SfxEngine {
   /** Pitch-escalating crystal chime for Mines */
   gemReveal(step = 0): void {
     const safeStep = Math.max(0, Math.min(24, step));
+    this.triggerHaptic(Math.min(28, 10 + safeStep * 2));
     const baseFreq = 587.33 * Math.pow(1.065, safeStep);
     this.playTone(baseFreq, 0.22, { type: 'sine', gain: 0.2, attack: 0.003 });
     this.playTone(baseFreq * 1.5, 0.18, { type: 'sine', gain: 0.1, delay: 0.015, attack: 0.003 });
@@ -303,6 +357,7 @@ class SfxEngine {
 
   /** Punchy low-pass sub-boom + crackle */
   mineExplode(): void {
+    this.triggerHaptic([60, 35, 90]);
     this.playTone(130, 0.42, { type: 'sawtooth', gain: 0.34, endFreq: 28, attack: 0.002 });
     this.playNoise(0.36, {
       filterType: 'lowpass',
@@ -315,12 +370,18 @@ class SfxEngine {
 
   /** Crisp micro wood/glass tick */
   plinkoPeg(): void {
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (now - this.lastPegHapticAt >= 65) {
+      this.lastPegHapticAt = now;
+      this.triggerHaptic(6);
+    }
     const jitter = 0.96 + Math.random() * 0.08;
     this.playTone(2100 * jitter, 0.025, { type: 'sine', gain: 0.12, endFreq: 1200 * jitter, attack: 0.001 });
   }
 
   /** Filtered white-noise paper whoosh */
   cardDeal(): void {
+    this.triggerHaptic(10);
     this.playNoise(0.085, {
       filterType: 'bandpass',
       freq: 1300,
@@ -332,6 +393,7 @@ class SfxEngine {
 
   /** Crisp filtered paper snap/flip */
   cardFlip(): void {
+    this.triggerHaptic(10);
     this.playNoise(0.065, {
       filterType: 'bandpass',
       freq: 2600,
@@ -344,6 +406,7 @@ class SfxEngine {
 
   /** Short muted low buzz */
   error(): void {
+    this.triggerHaptic([30, 40, 30]);
     this.playTone(145, 0.14, { type: 'sawtooth', gain: 0.16, endFreq: 110, attack: 0.004 });
     this.playTone(138, 0.14, { type: 'square', gain: 0.08, delay: 0.08, endFreq: 98, attack: 0.004 });
   }

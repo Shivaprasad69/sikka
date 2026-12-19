@@ -9,6 +9,7 @@ import {
   LogOut,
   RefreshCw,
   ShieldAlert,
+  Smartphone,
   Upload,
   Volume2,
   VolumeX,
@@ -51,7 +52,7 @@ export function SettingsView() {
     checkPenaltiesNow,
   } = useSync();
   const { showToast } = useToast();
-  const { muted, volume, toggleMute, setVolume } = useSfxState();
+  const { muted, volume, hapticsEnabled, toggleMute, setVolume, toggleHaptics } = useSfxState();
 
   const [busyDataAction, setBusyDataAction] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -347,6 +348,45 @@ export function SettingsView() {
               {Math.round(volume * 100)}%
             </span>
           </div>
+        </div>
+
+        {/* Android Haptics Toggle */}
+        <div className="mt-4 flex items-center justify-between gap-4 border-t border-[#262626] pt-4">
+          <div className="flex items-center gap-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#262626] bg-[#121212] text-[#D4AF37]">
+              <Smartphone className="h-4 w-4" />
+            </div>
+            <div>
+              <p className="text-xs font-semibold text-[#F5F5F5]">Android Haptics</p>
+              <p className="text-[11px] text-[#9A9A9A]">
+                Tactile vibration feedback on Android devices
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            role="switch"
+            aria-checked={hapticsEnabled}
+            onClick={() => {
+              const next = toggleHaptics();
+              if (!next) sfx.click();
+            }}
+            className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer items-center rounded-full border transition-colors ${
+              hapticsEnabled
+                ? 'border-[#D4AF37] bg-[#D4AF37]/25'
+                : 'border-[#262626] bg-[#121212]'
+            }`}
+            aria-label="Toggle Android Haptics"
+          >
+            <span
+              className={`inline-block h-5 w-5 transform rounded-full transition-transform ${
+                hapticsEnabled
+                  ? 'translate-x-6 bg-[#D4AF37]'
+                  : 'translate-x-1 bg-[#9A9A9A]'
+              }`}
+            />
+          </button>
         </div>
       </section>
 

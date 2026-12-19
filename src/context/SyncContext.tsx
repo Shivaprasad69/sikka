@@ -15,6 +15,7 @@ import { wipeAllSikkaData } from '../lib/backupAndWipe';
 import { db } from '../lib/firebase';
 import { formatINR, getCurrentSeasonKey } from '../lib/format';
 import {
+  buyFreezePassTx,
   claimSolaraDeltasTx,
   claimVanaDeltasTx,
   createDefaultSyncState,
@@ -75,6 +76,8 @@ interface SyncContextValue {
   completedSeasonArchive: SeasonArchiveDoc | null;
   dismissSeasonModal: () => void;
   wipeAllData: () => Promise<void>;
+  buyingFreezePass: boolean;
+  buyFreezePass: () => Promise<void>;
 }
 
 const SyncContext = createContext<SyncContextValue | null>(null);
@@ -113,6 +116,7 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
   const [checkingPenalties, setCheckingPenalties] = useState(false);
   const [completedSeasonArchive, setCompletedSeasonArchive] =
     useState<SeasonArchiveDoc | null>(null);
+  const [buyingFreezePass, setBuyingFreezePass] = useState(false);
 
   const initialPenaltyRanForUidRef = useRef<string | null>(null);
   const seasonResetCheckedForUidRef = useRef<string | null>(null);
@@ -179,13 +183,22 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
 
         if (runPenaltyCheck) {
           await flushPendingBets();
-          const { syncState: nextSync, appliedPenalties } = await evaluateAndApplyPenalties(
-            db,
-            user.uid,
-            snapshot,
-          );
+          const {
+            syncState: nextSync,
+            appliedPenalties,
+            newlyFrozenDates,
+          } = await evaluateAndApplyPenalties(db, user.uid, snapshot);
           setSyncState(nextSync);
           setSyncResolved(true);
+          if (newlyFrozenDates.length > 0) {
+            sfx.vaultUnlock();
+            for (const frozen of newlyFrozenDates) {
+              showToast(
+                `Freeze Pass auto-used for ${frozen.dateKey} — Penalty blocked (${frozen.remainingPasses} left)`,
+                'info',
+              );
+            }
+          }
           if (appliedPenalties.length > 0) {
             setRecentPenalties((prev) => {
               const seen = new Set(prev.map((p) => p.dateKey));
@@ -444,6 +457,25 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
     setCompletedSeasonArchive(null);
   }, []);
 
+  const buyFreezePass = useCallback(async () => {
+    if (!user || buyingFreezePass) return;
+    setBuyingFreezePass(true);
+    try {
+      await flushPendingBets();
+      const res = await buyFreezePassTx(db, user.uid, vanaSnapshot.currentStudyDate);
+      sfx.vaultLock();
+      showToast(
+        `Vana Clock 1-Day Freeze Pass acquired (${res.newFreezePasses}/3 held)`,
+        'gold',
+      );
+    } catch (err: unknown) {
+      sfx.error();
+      showToast(err instanceof Error ? err.message : 'Freeze Pass purchase failed.', 'error');
+    } finally {
+      setBuyingFreezePass(false);
+    }
+  }, [buyingFreezePass, flushPendingBets, showToast, user, vanaSnapshot.currentStudyDate]);
+
   const value = useMemo<SyncContextValue>(
     () => ({
       syncState,
@@ -476,6 +508,8 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
       completedSeasonArchive,
       dismissSeasonModal,
       wipeAllData,
+      buyingFreezePass,
+      buyFreezePass,
     }),
     [
       syncState,
@@ -505,6 +539,8 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
       completedSeasonArchive,
       dismissSeasonModal,
       wipeAllData,
+      buyingFreezePass,
+      buyFreezePass,
     ],
   );
 

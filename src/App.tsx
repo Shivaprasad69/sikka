@@ -15,6 +15,7 @@ import { SportsView } from './views/SportsView';
 import { InsightsView } from './views/InsightsView';
 import { MyBetsView } from './views/MyBetsView';
 import { PrestigeView } from './views/PrestigeView';
+import { StoreView } from './views/StoreView';
 import { SettingsView } from './views/SettingsView';
 import { formatINR } from './lib/format';
 import type { AppRoute } from './types/casino';
@@ -28,6 +29,7 @@ const ROUTE_TO_PATH: Record<AppRoute, string> = {
   bets: '/bets',
   insights: '/insights',
   prestige: '/prestige',
+  store: '/store',
   settings: '/settings',
 };
 
@@ -152,6 +154,7 @@ function SikkaAppContent() {
         {route === 'bets' && <MyBetsView />}
         {route === 'insights' && <InsightsView />}
         {route === 'prestige' && <PrestigeView />}
+        {route === 'store' && <StoreView />}
         {route === 'settings' && <SettingsView />}
       </Shell>
 

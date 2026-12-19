@@ -11,6 +11,14 @@ import {
 } from './vanaSync';
 import type { AppliedPenaltyInfo, CasinoSyncState, WalletDoc } from '../types/casino';
 
+export const FREEZE_PASS_PRICE = 500;
+export const MAX_FREEZE_PASSES = 3;
+
+export interface AppliedFreezeInfo {
+  dateKey: string;
+  remainingPasses: number;
+}
+
 export function createDefaultSyncState(currentStudyDate: string): CasinoSyncState {
   return {
     claimedVanaByDate: {},
@@ -18,6 +26,8 @@ export function createDefaultSyncState(currentStudyDate: string): CasinoSyncStat
     penaltyStartDate: currentStudyDate,
     penalizedDates: {},
     consecutiveMissedDays: 0,
+    freezePasses: 0,
+    frozenDates: {},
     lastSyncAt: Date.now(),
   };
 }
@@ -42,6 +52,12 @@ export function normalizeSyncState(
     penalizedDates:
       data?.penalizedDates && typeof data.penalizedDates === 'object' ? data.penalizedDates : {},
     consecutiveMissedDays: Math.max(0, Number(data?.consecutiveMissedDays ?? 0) || 0),
+    freezePasses: Math.max(
+      0,
+      Math.min(MAX_FREEZE_PASSES, Math.floor(Number(data?.freezePasses ?? 0) || 0)),
+    ),
+    frozenDates:
+      data?.frozenDates && typeof data.frozenDates === 'object' ? data.frozenDates : {},
     lastSyncAt: Number(data?.lastSyncAt ?? Date.now()),
   };
 }
@@ -67,7 +83,7 @@ function normalizeWalletDoc(data: Partial<WalletDoc> | undefined): WalletDoc {
 
 /**
  * Evaluates completed past study days from `penaltyStartDate` through `yesterdayStudyDate`.
- * First run initializes `penaltyStartDate = currentStudyDate` with zero retroactive penalties.
+ * Automatically consumes Freeze Passes (if held) before applying escalating penalties.
  */
 export async function evaluateAndApplyPenalties(
   db: Firestore,
@@ -76,6 +92,7 @@ export async function evaluateAndApplyPenalties(
 ): Promise<{
   syncState: CasinoSyncState;
   appliedPenalties: AppliedPenaltyInfo[];
+  newlyFrozenDates: AppliedFreezeInfo[];
 }> {
   const syncRef = doc(db, 'users', uid, 'casino', 'syncState');
   const walletRef = doc(db, 'users', uid, 'casino', 'wallet');
@@ -88,7 +105,7 @@ export async function evaluateAndApplyPenalties(
     if (!syncSnap.exists()) {
       const initial = createDefaultSyncState(vanaSnapshot.currentStudyDate);
       tx.set(syncRef, stripUndefined(initial));
-      return { syncState: initial, appliedPenalties: [] };
+      return { syncState: initial, appliedPenalties: [], newlyFrozenDates: [] };
     }
 
     const currentSync = normalizeSyncState(
@@ -98,27 +115,37 @@ export async function evaluateAndApplyPenalties(
 
     const allDates = iterateDateKeys(currentSync.penaltyStartDate, yesterdayStudyDate);
     const uncheckedDates = allDates.filter(
-      (dateKey) => !Object.prototype.hasOwnProperty.call(currentSync.penalizedDates, dateKey),
+      (dateKey) =>
+        !Object.prototype.hasOwnProperty.call(currentSync.penalizedDates, dateKey) &&
+        currentSync.frozenDates[dateKey] !== true,
     );
 
     if (uncheckedDates.length === 0) {
-      return { syncState: currentSync, appliedPenalties: [] };
+      return { syncState: currentSync, appliedPenalties: [], newlyFrozenDates: [] };
     }
 
     let consecutive = currentSync.consecutiveMissedDays;
+    let passesLeft = currentSync.freezePasses;
     const nextPenalizedDates: Record<string, number> = { ...currentSync.penalizedDates };
-    const candidates: AppliedPenaltyInfo[] = [];
+    const nextFrozenDates: Record<string, boolean> = { ...currentSync.frozenDates };
+
+    const penaltyCandidates: AppliedPenaltyInfo[] = [];
+    const freezeCandidates: AppliedFreezeInfo[] = [];
 
     for (const dateKey of uncheckedDates) {
       const totalSeconds = vanaSnapshot.secondsByDate[dateKey] ?? 0;
       if (totalSeconds >= minRequiredSeconds) {
         consecutive = 0;
         nextPenalizedDates[dateKey] = 0;
+      } else if (passesLeft > 0) {
+        passesLeft -= 1;
+        nextFrozenDates[dateKey] = true;
+        freezeCandidates.push({ dateKey, remainingPasses: passesLeft });
       } else {
         consecutive += 1;
         const penaltyAmount = consecutive === 1 ? 200 : consecutive === 2 ? 400 : 600;
         nextPenalizedDates[dateKey] = penaltyAmount;
-        candidates.push({
+        penaltyCandidates.push({
           dateKey,
           amount: penaltyAmount,
           reason: totalSeconds === 0 ? 'missed' : 'withered',
@@ -126,18 +153,41 @@ export async function evaluateAndApplyPenalties(
       }
     }
 
-    // Read all candidate ledger documents before any writes
-    const ledgerRefs = candidates.map((c) =>
+    // Read all candidate ledger documents BEFORE any writes
+    const penaltyLedgerRefs = penaltyCandidates.map((c) =>
       doc(db, 'users', uid, 'economyLedger', `penalty_${c.dateKey}`),
     );
-    const ledgerSnaps = await Promise.all(ledgerRefs.map((ref) => tx.get(ref)));
+    const freezeLedgerRefs = freezeCandidates.map((f) =>
+      doc(db, 'users', uid, 'economyLedger', `freeze_used_${f.dateKey}`),
+    );
+
+    const [penaltyLedgerSnaps, freezeLedgerSnaps] = await Promise.all([
+      Promise.all(penaltyLedgerRefs.map((ref) => tx.get(ref))),
+      Promise.all(freezeLedgerRefs.map((ref) => tx.get(ref))),
+    ]);
 
     const now = Date.now();
     const actuallyApplied: AppliedPenaltyInfo[] = [];
+    const actuallyFrozen: AppliedFreezeInfo[] = [];
     let totalPenaltyToDeduct = 0;
 
-    candidates.forEach((candidate, idx) => {
-      if (ledgerSnaps[idx]?.exists()) return;
+    freezeCandidates.forEach((fc, idx) => {
+      if (freezeLedgerSnaps[idx]?.exists()) return;
+      tx.set(
+        freezeLedgerRefs[idx],
+        stripUndefined({
+          source: 'store',
+          amount: 0,
+          label: `Freeze Pass Auto-Used (${fc.dateKey}) — Penalty Blocked`,
+          dateKey: fc.dateKey,
+          createdAt: now,
+        }),
+      );
+      actuallyFrozen.push(fc);
+    });
+
+    penaltyCandidates.forEach((candidate, idx) => {
+      if (penaltyLedgerSnaps[idx]?.exists()) return;
 
       const label =
         candidate.reason === 'missed'
@@ -145,7 +195,7 @@ export async function evaluateAndApplyPenalties(
           : `Withered Study Day (<${vanaSnapshot.preferences.minGrowthMinutes}m on ${candidate.dateKey})`;
 
       tx.set(
-        ledgerRefs[idx],
+        penaltyLedgerRefs[idx],
         stripUndefined({
           source: 'penalty',
           amount: -candidate.amount,
@@ -182,11 +232,89 @@ export async function evaluateAndApplyPenalties(
       ...currentSync,
       penalizedDates: nextPenalizedDates,
       consecutiveMissedDays: consecutive,
+      freezePasses: passesLeft,
+      frozenDates: nextFrozenDates,
       lastSyncAt: now,
     };
 
     tx.set(syncRef, stripUndefined(updatedSync), { merge: true });
-    return { syncState: updatedSync, appliedPenalties: actuallyApplied };
+    return {
+      syncState: updatedSync,
+      appliedPenalties: actuallyApplied,
+      newlyFrozenDates: actuallyFrozen,
+    };
+  });
+}
+
+/**
+ * Purchases 1 Vana Clock 1-Day Freeze Pass for ₹500.00 (max 3 held).
+ */
+export async function buyFreezePassTx(
+  db: Firestore,
+  uid: string,
+  currentStudyDate: string,
+): Promise<{ newFreezePasses: number }> {
+  const syncRef = doc(db, 'users', uid, 'casino', 'syncState');
+  const walletRef = doc(db, 'users', uid, 'casino', 'wallet');
+
+  return runTransaction(db, async (tx) => {
+    const [syncSnap, walletSnap] = await Promise.all([tx.get(syncRef), tx.get(walletRef)]);
+
+    const currentWallet = normalizeWalletDoc(
+      walletSnap.exists() ? (walletSnap.data() as Partial<WalletDoc>) : undefined,
+    );
+
+    if (currentWallet.activeBalance < 0) {
+      throw new Error('Cannot purchase Store items while account is in debt.');
+    }
+    if (currentWallet.activeBalance < FREEZE_PASS_PRICE) {
+      throw new Error('Insufficient Active Balance (₹500.00 required).');
+    }
+
+    const currentSync = syncSnap.exists()
+      ? normalizeSyncState(syncSnap.data() as Partial<CasinoSyncState>, currentStudyDate)
+      : createDefaultSyncState(currentStudyDate);
+
+    if (currentSync.freezePasses >= MAX_FREEZE_PASSES) {
+      throw new Error(`Maximum limit reached (${MAX_FREEZE_PASSES}/${MAX_FREEZE_PASSES} Freeze Passes held).`);
+    }
+
+    const now = Date.now();
+    const nextPasses = currentSync.freezePasses + 1;
+    const ledgerRef = doc(db, 'users', uid, 'economyLedger', `store_freeze_${now}`);
+
+    tx.set(
+      ledgerRef,
+      stripUndefined({
+        source: 'store',
+        amount: -FREEZE_PASS_PRICE,
+        label: 'Bought Vana Clock 1-Day Freeze Pass',
+        dateKey: currentStudyDate,
+        createdAt: now,
+      }),
+    );
+
+    tx.set(
+      walletRef,
+      stripUndefined({
+        ...currentWallet,
+        activeBalance: roundINR(currentWallet.activeBalance - FREEZE_PASS_PRICE),
+        updatedAt: now,
+      }),
+      { merge: true },
+    );
+
+    tx.set(
+      syncRef,
+      stripUndefined({
+        ...currentSync,
+        freezePasses: nextPasses,
+        lastSyncAt: now,
+      }),
+      { merge: true },
+    );
+
+    return { newFreezePasses: nextPasses };
   });
 }
 

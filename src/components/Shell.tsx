@@ -13,6 +13,7 @@ import {
   PanelLeftOpen,
   Settings,
   ShieldAlert,
+  ShoppingBag,
   Spade,
   Triangle,
   Trophy,
@@ -44,6 +45,7 @@ const SECONDARY_ITEMS: Array<{ id: AppRoute; label: string; icon: React.Componen
   { id: 'bets', label: 'My Bets', icon: History },
   { id: 'insights', label: 'Insights', icon: BarChart3 },
   { id: 'prestige', label: 'Prestige', icon: Crown },
+  { id: 'store', label: 'Store', icon: ShoppingBag },
   { id: 'settings', label: 'Settings', icon: Settings },
 ];
 
@@ -361,8 +363,22 @@ export function Shell({ route, onNavigate, onOpenVault, children }: ShellProps) 
             </button>
           </div>
 
-          {/* Right Controls: Sound Toggle + Vault Quick Badge */}
+          {/* Right Controls: Sound Toggle + Store Quick Icon + Vault Quick Badge */}
           <div className="flex shrink-0 items-center gap-2">
+            <button
+              type="button"
+              onClick={() => navigate('store')}
+              className={`flex h-9 w-9 items-center justify-center rounded-xl border transition-colors lg:hidden ${
+                route === 'store'
+                  ? 'border-[#D4AF37]/50 bg-[#1F1F1F] text-[#D4AF37]'
+                  : 'border-[#262626] bg-[#171717] text-[#9A9A9A] hover:border-[#D4AF37]/40 hover:text-[#F5F5F5]'
+              }`}
+              aria-label="Open SIKKA Store"
+              title="SIKKA Store"
+            >
+              <ShoppingBag className="h-4 w-4" />
+            </button>
+
             <button
               type="button"
               onClick={() => {

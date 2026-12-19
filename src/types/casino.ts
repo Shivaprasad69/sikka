@@ -1,4 +1,11 @@
-export type LedgerSource = 'vana' | 'solara' | 'penalty' | 'attendance' | 'calories' | 'dev';
+export type LedgerSource =
+  | 'vana'
+  | 'solara'
+  | 'penalty'
+  | 'attendance'
+  | 'calories'
+  | 'dev'
+  | 'store';
 
 export type CasinoGame = 'mines' | 'plinko' | 'blackjack';
 
@@ -53,6 +60,8 @@ export interface CasinoSyncState {
   penaltyStartDate: string;
   penalizedDates: Record<string, number>;
   consecutiveMissedDays: number;
+  freezePasses: number;
+  frozenDates: Record<string, boolean>;
   lastSyncAt: number;
 }
 
@@ -95,4 +104,5 @@ export type AppRoute =
   | 'bets'
   | 'insights'
   | 'prestige'
+  | 'store'
   | 'settings';

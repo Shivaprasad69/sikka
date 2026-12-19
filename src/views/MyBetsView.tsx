@@ -7,6 +7,7 @@ import {
   History,
   Loader2,
   RefreshCw,
+  Snowflake,
   Spade,
   Terminal,
   Triangle,
@@ -111,6 +112,14 @@ function LedgerSourceBadge({ source }: { source: LedgerSource }) {
       <span className="inline-flex items-center gap-1.5 rounded-full border border-[#EF4444]/45 bg-[#EF4444]/15 px-2.5 py-0.5 text-[11px] font-semibold text-[#FCA5A5]">
         <AlertTriangle className="h-3 w-3 text-[#EF4444]" />
         <span>Penalty</span>
+      </span>
+    );
+  }
+  if (source === 'store') {
+    return (
+      <span className="inline-flex items-center gap-1.5 rounded-full border border-[#38BDF8]/40 bg-[#38BDF8]/10 px-2.5 py-0.5 text-[11px] font-semibold text-[#BAE6FD]">
+        <Snowflake className="h-3 w-3 text-[#38BDF8]" />
+        <span>Store / Freeze</span>
       </span>
     );
   }

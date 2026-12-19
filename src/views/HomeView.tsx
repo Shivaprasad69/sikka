@@ -7,6 +7,7 @@ import {
   Flame,
   Loader2,
   RefreshCw,
+  Snowflake,
   Sparkles,
   Trophy,
 } from 'lucide-react';
@@ -48,6 +49,7 @@ const ORIGINALS = [
 
 export function HomeView({ onNavigate, isInDebt }: HomeViewProps) {
   const {
+    syncState,
     vanaSnapshot,
     vanaLoading,
     vanaError,
@@ -107,7 +109,7 @@ export function HomeView({ onNavigate, isInDebt }: HomeViewProps) {
                     />
                   </div>
                   <div className="min-w-0">
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <h3 className="font-heading truncate text-base font-bold text-[#F5F5F5]">
                         Vana Clock
                       </h3>
@@ -115,6 +117,18 @@ export function HomeView({ onNavigate, isInDebt }: HomeViewProps) {
                         <Clock className="h-2.5 w-2.5" />
                         Live
                       </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          sfx.click();
+                          onNavigate('store');
+                        }}
+                        className="tabular-nums inline-flex items-center gap-1 rounded-full border border-[#38BDF8]/35 bg-[#38BDF8]/10 px-2 py-0.5 text-[10px] font-bold text-[#BAE6FD] transition-colors hover:border-[#38BDF8]"
+                        title="Vana Clock 1-Day Freeze Passes (Visit Store)"
+                      >
+                        <Snowflake className="h-2.5 w-2.5 text-[#38BDF8]" />
+                        <span>{syncState.freezePasses}/3</span>
+                      </button>
                     </div>
                     <p className="tabular-nums mt-0.5 text-xs text-[#9A9A9A]">
                       Study Date {vanaSnapshot.currentStudyDate} • Today:{' '}
