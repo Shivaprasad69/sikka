@@ -91,6 +91,7 @@ export type AppRoute =
   | 'mines'
   | 'blackjack'
   | 'plinko'
+  | 'sports'
   | 'bets'
   | 'insights'
   | 'prestige'

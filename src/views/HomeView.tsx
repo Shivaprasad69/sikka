@@ -8,6 +8,7 @@ import {
   Loader2,
   RefreshCw,
   Sparkles,
+  Trophy,
 } from 'lucide-react';
 import { MinesArtwork, BlackjackArtwork, PlinkoArtwork } from '../components/GameArtwork';
 import { useSync } from '../context/SyncContext';
@@ -390,6 +391,45 @@ export function HomeView({ onNavigate, isInDebt }: HomeViewProps) {
               )}
             </div>
           </div>
+        </div>
+      </section>
+
+      {/* SIKKA Sportsbook Banner */}
+      <section aria-labelledby="sportsbook-banner-heading">
+        <div className="relative flex flex-wrap items-center justify-between gap-4 overflow-hidden rounded-2xl border border-[#D4AF37]/35 bg-gradient-to-r from-[#1D180A] via-[#171717] to-[#121212] p-5 shadow-xl">
+          <div className="flex min-w-0 items-center gap-4">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[#D4AF37]/40 bg-[#D4AF37]/15 text-[#D4AF37]">
+              <Trophy className="h-6 w-6" />
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <h2
+                  id="sportsbook-banner-heading"
+                  className="font-heading text-base font-extrabold tracking-wide text-[#F5F5F5]"
+                >
+                  SIKKA Sportsbook
+                </h2>
+                <span className="rounded-full border border-[#00E701]/35 bg-[#00E701]/10 px-2 py-0.5 text-[10px] font-bold text-[#00E701]">
+                  Pre-Match
+                </span>
+              </div>
+              <p className="mt-0.5 text-xs text-[#9A9A9A]">
+                Cricket · Football · UFC · Formula 1 — Single &amp; Multi slips with live scorecards
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              sfx.click();
+              onNavigate('sports');
+            }}
+            className="btn-gold inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl px-4 text-xs font-bold"
+          >
+            <span>Open Sportsbook</span>
+            <ArrowUpRight className="h-3.5 w-3.5" />
+          </button>
         </div>
       </section>
 

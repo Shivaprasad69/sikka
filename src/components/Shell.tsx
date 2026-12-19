@@ -15,6 +15,7 @@ import {
   ShieldAlert,
   Spade,
   Triangle,
+  Trophy,
   Volume2,
   VolumeX,
   X,
@@ -153,6 +154,30 @@ export function Shell({ route, onNavigate, onOpenVault, children }: ShellProps) 
                 );
               })}
             </div>
+          </div>
+
+          {/* Sports Group */}
+          <div>
+            {!collapsed && (
+              <p className="mb-1.5 px-3 text-[10px] font-bold tracking-widest text-[#9A9A9A]/70 uppercase">
+                Sports
+              </p>
+            )}
+            <button
+              type="button"
+              onClick={() => navigate('sports')}
+              title="Sportsbook"
+              className={`flex h-10 w-full items-center rounded-xl transition-colors ${
+                collapsed ? 'justify-center px-0' : 'gap-3 px-3'
+              } ${
+                route === 'sports'
+                  ? 'bg-[#1F1F1F] text-[#F5E6A8] ring-1 ring-[#D4AF37]/35'
+                  : 'text-[#9A9A9A] hover:bg-[#1A1A1A] hover:text-[#F5F5F5]'
+              }`}
+            >
+              <Trophy className={`h-4 w-4 shrink-0 ${route === 'sports' ? 'text-[#D4AF37]' : ''}`} />
+              {!collapsed && <span className="truncate text-sm font-medium">Sportsbook</span>}
+            </button>
           </div>
 
           {/* Secondary Group */}
@@ -478,6 +503,24 @@ export function Shell({ route, onNavigate, onOpenVault, children }: ShellProps) 
 
               <div>
                 <p className="mb-1.5 px-3 text-[10px] font-bold tracking-widest text-[#9A9A9A]/70 uppercase">
+                  Sports
+                </p>
+                <button
+                  type="button"
+                  onClick={() => navigate('sports')}
+                  className={`flex h-11 w-full items-center gap-3 rounded-xl px-3 text-sm font-medium ${
+                    route === 'sports'
+                      ? 'bg-[#1F1F1F] text-[#F5E6A8] ring-1 ring-[#D4AF37]/35'
+                      : 'text-[#9A9A9A]'
+                  }`}
+                >
+                  <Trophy className="h-4 w-4" />
+                  <span>Sportsbook</span>
+                </button>
+              </div>
+
+              <div>
+                <p className="mb-1.5 px-3 text-[10px] font-bold tracking-widest text-[#9A9A9A]/70 uppercase">
                   Account
                 </p>
                 <div className="space-y-1">
@@ -584,11 +627,11 @@ export function Shell({ route, onNavigate, onOpenVault, children }: ShellProps) 
         aria-label="Mobile navigation"
         className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-[#262626] bg-[#121212]/95 px-2 pt-1 backdrop-blur-md lg:hidden"
       >
-        <div className="grid grid-cols-5 gap-1">
+        <div className="grid grid-cols-6 gap-0.5">
           <button
             type="button"
             onClick={() => navigate('home')}
-            className={`flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-medium ${
+            className={`flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-xl text-[10px] font-medium ${
               route === 'home' ? 'text-[#D4AF37]' : 'text-[#9A9A9A]'
             }`}
           >
@@ -602,7 +645,7 @@ export function Shell({ route, onNavigate, onOpenVault, children }: ShellProps) 
               sfx.click();
               setMobileGamesOpen((prev) => !prev);
             }}
-            className={`flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-medium ${
+            className={`flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-xl text-[10px] font-medium ${
               isGameActive || mobileGamesOpen ? 'text-[#D4AF37]' : 'text-[#9A9A9A]'
             }`}
           >
@@ -612,8 +655,19 @@ export function Shell({ route, onNavigate, onOpenVault, children }: ShellProps) 
 
           <button
             type="button"
+            onClick={() => navigate('sports')}
+            className={`flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-xl text-[10px] font-medium ${
+              route === 'sports' ? 'text-[#D4AF37]' : 'text-[#9A9A9A]'
+            }`}
+          >
+            <Trophy className="h-4 w-4" />
+            <span>Sports</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => navigate('bets')}
-            className={`flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-medium ${
+            className={`flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-xl text-[10px] font-medium ${
               route === 'bets' ? 'text-[#D4AF37]' : 'text-[#9A9A9A]'
             }`}
           >
@@ -624,7 +678,7 @@ export function Shell({ route, onNavigate, onOpenVault, children }: ShellProps) 
           <button
             type="button"
             onClick={() => navigate('insights')}
-            className={`flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-medium ${
+            className={`flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-xl text-[10px] font-medium ${
               route === 'insights' ? 'text-[#D4AF37]' : 'text-[#9A9A9A]'
             }`}
           >
@@ -635,7 +689,7 @@ export function Shell({ route, onNavigate, onOpenVault, children }: ShellProps) 
           <button
             type="button"
             onClick={() => navigate('settings')}
-            className={`flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-medium ${
+            className={`flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-xl text-[10px] font-medium ${
               route === 'settings' ? 'text-[#D4AF37]' : 'text-[#9A9A9A]'
             }`}
           >

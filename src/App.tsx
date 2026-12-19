@@ -11,6 +11,7 @@ import { HomeView } from './views/HomeView';
 import { MinesView } from './views/MinesView';
 import { PlinkoView } from './views/PlinkoView';
 import { BlackjackView } from './views/BlackjackView';
+import { SportsView } from './views/SportsView';
 import { InsightsView } from './views/InsightsView';
 import { MyBetsView } from './views/MyBetsView';
 import { PrestigeView } from './views/PrestigeView';
@@ -23,6 +24,7 @@ const ROUTE_TO_PATH: Record<AppRoute, string> = {
   mines: '/mines',
   blackjack: '/blackjack',
   plinko: '/plinko',
+  sports: '/sports',
   bets: '/bets',
   insights: '/insights',
   prestige: '/prestige',
@@ -144,6 +146,8 @@ function SikkaAppContent() {
         {route === 'blackjack' && (
           <BlackjackView onBack={() => navigate('home')} onOpenVault={openVault} />
         )}
+
+        {route === 'sports' && <SportsView />}
 
         {route === 'bets' && <MyBetsView />}
         {route === 'insights' && <InsightsView />}

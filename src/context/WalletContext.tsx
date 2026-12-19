@@ -12,12 +12,14 @@ import {
   collection,
   doc,
   getDocs,
+  increment,
   limit,
   onSnapshot,
   orderBy,
   query,
   runTransaction,
   setDoc,
+  writeBatch,
 } from 'firebase/firestore';
 import { auth, db } from '../lib/firebase';
 import {
@@ -39,6 +41,7 @@ import type {
   NewBetInput,
   WalletDoc,
 } from '../types/casino';
+import type { NewSportsTicketInput, SportsTicket } from '../types/sports';
 
 interface WalletContextValue {
   user: User | null;
@@ -61,6 +64,7 @@ interface WalletContextValue {
   depositToVault: (amount: number) => Promise<void>;
   withdrawFromVault: (amount: number) => Promise<void>;
   applyLedgerEntry: (input: ApplyLedgerInput) => Promise<boolean>;
+  placeSportsTickets: (tickets: NewSportsTicketInput[]) => Promise<SportsTicket[]>;
 }
 
 const DEFAULT_WALLET: WalletDoc = {
@@ -635,6 +639,105 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
     setRecentBets([]);
   }, [clearFlushTimers, syncPendingStateFromRefs]);
 
+  const placeSportsTickets = useCallback(
+    async (inputs: NewSportsTicketInput[]): Promise<SportsTicket[]> => {
+      if (!user) throw new Error('Sign in required.');
+      if (inputs.length === 0) throw new Error('Add at least one selection to place a bet.');
+
+      const totalStake = roundINR(inputs.reduce((sum, t) => sum + roundINR(t.stake), 0));
+      if (totalStake < MIN_BET) {
+        throw new Error('Minimum stake is ₹0.10.');
+      }
+
+      const currentDisplay = getSyncDisplayBalance();
+      if (currentDisplay < 0) {
+        throw new Error('Tables are locked while account is in debt.');
+      }
+      if (totalStake > currentDisplay) {
+        throw new Error('Insufficient balance for this sportsbook wager.');
+      }
+
+      if (!reserveBet(totalStake)) {
+        throw new Error('Unable to reserve stake.');
+      }
+
+      try {
+        await flushPendingBets();
+
+        const now = Date.now();
+        const season = walletRefState.current.currentSeason || getCurrentSeasonKey();
+        const createdTickets: SportsTicket[] = inputs.map((item) => ({
+          ...item,
+          id: `sb_${createBetId()}`,
+          stake: roundINR(item.stake),
+          potentialPayout: roundINR(item.potentialPayout),
+          payout: 0,
+          profit: 0,
+          season,
+          createdAt: now,
+        }));
+
+        const flushId = createFlushId();
+        inFlightBalanceRef.current = roundINR(inFlightBalanceRef.current + totalStake);
+        inFlightWageredRef.current = Math.max(0, roundINR(inFlightWageredRef.current - totalStake));
+
+        activeFlushRef.current = {
+          flushId,
+          bets: [],
+          balanceDelta: -totalStake,
+          wageredDelta: totalStake,
+          wonDelta: 0,
+        };
+        syncPendingStateFromRefs();
+
+        const batch = writeBatch(db);
+        const walletRef = doc(db, 'users', user.uid, 'casino', 'wallet');
+        batch.set(
+          walletRef,
+          stripUndefined({
+            activeBalance: increment(-totalStake),
+            totalWagered: increment(totalStake),
+            updatedAt: now,
+            lastFlushId: flushId,
+          }),
+          { merge: true },
+        );
+
+        for (const ticket of createdTickets) {
+          const ticketRef = doc(db, 'users', user.uid, 'sportsBets', ticket.id);
+          const cleanLegs = ticket.legs.map((l) =>
+            stripUndefined(l as unknown as Record<string, unknown>),
+          );
+          batch.set(
+            ticketRef,
+            stripUndefined({
+              ...ticket,
+              legs: cleanLegs,
+            }),
+          );
+        }
+
+        await batch.commit();
+
+        window.setTimeout(() => {
+          if (activeFlushRef.current?.flushId === flushId) {
+            activeFlushRef.current = null;
+            syncPendingStateFromRefs();
+          }
+        }, 300);
+
+        return createdTickets;
+      } catch (err) {
+        activeFlushRef.current = null;
+        inFlightBalanceRef.current = 0;
+        inFlightWageredRef.current = 0;
+        syncPendingStateFromRefs();
+        throw err;
+      }
+    },
+    [flushPendingBets, getSyncDisplayBalance, reserveBet, syncPendingStateFromRefs, user],
+  );
+
   const value = useMemo<WalletContextValue>(
     () => ({
       user,
@@ -657,6 +760,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
       depositToVault,
       withdrawFromVault,
       applyLedgerEntry,
+      placeSportsTickets,
     }),
     [
       user,
@@ -679,6 +783,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
       depositToVault,
       withdrawFromVault,
       applyLedgerEntry,
+      placeSportsTickets,
     ],
   );
 

@@ -9,6 +9,7 @@ import {
   Spade,
   TrendingUp,
   Triangle,
+  Trophy,
   Wallet,
 } from 'lucide-react';
 import {
@@ -26,9 +27,11 @@ import {
 } from 'recharts';
 import { useWallet } from '../context/WalletContext';
 import { fetchAnalyticsBets, fetchEconomyLedger } from '../lib/analyticsData';
+import { fetchSportsTickets } from '../lib/sportsSettlement';
 import { formatINR, getCurrentSeasonKey, roundINR } from '../lib/format';
 import { sfx } from '../lib/sfx';
 import type { BetRecord, CasinoGame, EconomyLedgerEntry } from '../types/casino';
+import type { SportsTicket } from '../types/sports';
 
 type Timeframe = 'month' | 'all';
 
@@ -37,7 +40,7 @@ interface PnlChartPoint {
   label: string;
   cumulativePnl: number;
   profit: number;
-  game: CasinoGame;
+  game: string;
 }
 
 interface EconomyBarPoint {
@@ -47,7 +50,7 @@ interface EconomyBarPoint {
 }
 
 interface GameStatsCard {
-  game: CasinoGame;
+  game: CasinoGame | 'sports';
   label: string;
   betsPlayed: number;
   totalWagered: number;
@@ -117,6 +120,7 @@ export function InsightsView() {
 
   const [timeframe, setTimeframe] = useState<Timeframe>('month');
   const [bets, setBets] = useState<BetRecord[]>([]);
+  const [sportsTickets, setSportsTickets] = useState<SportsTicket[]>([]);
   const [ledger, setLedger] = useState<EconomyLedgerEntry[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -131,11 +135,16 @@ export function InsightsView() {
           await flushPendingBets();
         }
         const seasonArg = timeframe === 'month' ? currentSeason : undefined;
-        const [loadedBets, loadedLedger] = await Promise.all([
+        const [loadedBets, loadedLedger, loadedSports] = await Promise.all([
           fetchAnalyticsBets(user.uid, seasonArg, recentBets),
           fetchEconomyLedger(user.uid, 200),
+          fetchSportsTickets(user.uid, 200).catch(() => [] as SportsTicket[]),
         ]);
+        const settledSports = loadedSports.filter(
+          (t) => t.status !== 'pending' && (!seasonArg || t.season === seasonArg),
+        );
         setBets(loadedBets);
+        setSportsTickets(settledSports);
         setLedger(loadedLedger);
       } catch (err: unknown) {
         setError(err instanceof Error ? err.message : 'Failed to load analytics.');
@@ -159,8 +168,14 @@ export function InsightsView() {
         ? ledger.filter((e) => e.dateKey.startsWith(currentSeason))
         : ledger;
 
-    const betWagered = roundINR(bets.reduce((sum, b) => sum + b.betAmount, 0));
-    const betWon = roundINR(bets.reduce((sum, b) => sum + b.payout, 0));
+    const betWagered = roundINR(
+      bets.reduce((sum, b) => sum + b.betAmount, 0) +
+        sportsTickets.reduce((sum, t) => sum + t.stake, 0),
+    );
+    const betWon = roundINR(
+      bets.reduce((sum, b) => sum + b.payout, 0) +
+        sportsTickets.reduce((sum, t) => sum + t.payout, 0),
+    );
 
     const totalWagered = timeframe === 'all' ? Math.max(wallet.totalWagered, betWagered) : betWagered;
     const totalWon = timeframe === 'all' ? Math.max(wallet.totalWon, betWon) : betWon;
@@ -203,6 +218,7 @@ export function InsightsView() {
     bets,
     currentSeason,
     ledger,
+    sportsTickets,
     timeframe,
     wallet.totalClaimedSolara,
     wallet.totalClaimedVana,
@@ -211,10 +227,19 @@ export function InsightsView() {
     wallet.totalWon,
   ]);
 
-  // Cumulative PnL Curve data
+  // Cumulative PnL Curve data (Casino + Settled Sportsbook)
   const pnlSeries = useMemo<PnlChartPoint[]>(() => {
+    const merged = [
+      ...bets.map((b) => ({ ts: b.createdAt, profit: b.profit, game: b.game as string })),
+      ...sportsTickets.map((t) => ({
+        ts: t.settledAt || t.createdAt,
+        profit: t.profit,
+        game: 'sportsbook',
+      })),
+    ].sort((a, b) => a.ts - b.ts);
+
     let running = 0;
-    return bets.map((b, idx) => {
+    return merged.map((b, idx) => {
       running = roundINR(running + b.profit);
       return {
         index: idx + 1,
@@ -224,7 +249,7 @@ export function InsightsView() {
         game: b.game,
       };
     });
-  }, [bets]);
+  }, [bets, sportsTickets]);
 
   const pnlZeroOffset = useMemo(() => {
     if (pnlSeries.length === 0) return 0.5;
@@ -246,7 +271,7 @@ export function InsightsView() {
     [scopedSummary],
   );
 
-  // Per-Game Breakdown
+  // Per-Game Breakdown (Mines, Blackjack, Plinko, Sportsbook)
   const perGameStats = useMemo<GameStatsCard[]>(() => {
     const games: Array<{ game: CasinoGame; label: string }> = [
       { game: 'mines', label: 'Mines' },
@@ -254,7 +279,7 @@ export function InsightsView() {
       { game: 'plinko', label: 'Plinko' },
     ];
 
-    return games.map(({ game, label }) => {
+    const casinoCards: GameStatsCard[] = games.map(({ game, label }) => {
       const subset = bets.filter((b) => b.game === game);
       const betsPlayed = subset.length;
       const totalWagered = roundINR(subset.reduce((s, b) => s + b.betAmount, 0));
@@ -275,7 +300,31 @@ export function InsightsView() {
         biggestWin: roundINR(biggestWin),
       };
     });
-  }, [bets]);
+
+    const sbCount = sportsTickets.length;
+    const sbWagered = roundINR(sportsTickets.reduce((s, t) => s + t.stake, 0));
+    const sbProfit = roundINR(sportsTickets.reduce((s, t) => s + t.profit, 0));
+    const sbWins = sportsTickets.filter((t) => t.profit > 0).length;
+    const sbBestMult = sportsTickets.reduce(
+      (max, t) => (t.status === 'won' ? Math.max(max, t.totalOdds) : max),
+      0,
+    );
+    const sbBiggestWin = sportsTickets.reduce((max, t) => Math.max(max, t.profit), 0);
+
+    return [
+      ...casinoCards,
+      {
+        game: 'sports',
+        label: 'Sportsbook',
+        betsPlayed: sbCount,
+        totalWagered: sbWagered,
+        netProfit: sbProfit,
+        winRatePct: sbCount > 0 ? (sbWins / sbCount) * 100 : 0,
+        bestMultiplier: sbBestMult,
+        biggestWin: roundINR(sbBiggestWin),
+      },
+    ];
+  }, [bets, sportsTickets]);
 
   return (
     <div className="space-y-6">
@@ -430,7 +479,7 @@ export function InsightsView() {
                 Cumulative Gambling PnL
               </h2>
               <p className="text-[11px] text-[#9A9A9A]">
-                Chronological profit curve ({bets.length} bets)
+                Chronological profit curve ({pnlSeries.length} settled wagers)
               </p>
             </div>
             {loading && <Loader2 className="h-4 w-4 animate-spin text-[#D4AF37]" />}
@@ -565,10 +614,16 @@ export function InsightsView() {
         >
           Per-Game Breakdown
         </h2>
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {perGameStats.map((item) => {
             const Icon =
-              item.game === 'mines' ? Bomb : item.game === 'blackjack' ? Spade : Triangle;
+              item.game === 'mines'
+                ? Bomb
+                : item.game === 'blackjack'
+                  ? Spade
+                  : item.game === 'plinko'
+                    ? Triangle
+                    : Trophy;
             const positive = item.netProfit > 0;
             const negative = item.netProfit < 0;
 
